@@ -1,0 +1,61 @@
+name: Build JobMatcher (Windows)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Verify Tkinter availability
+        run: python -c "import tkinter; print('Tkinter OK:', tkinter.TkVersion)"
+
+      - name: Build JobMatcher Windows bundle
+        run: |
+          pyinstaller --noconfirm --clean `
+            --onedir `
+            --windowed `
+            --name "JobMatcher" `
+            --collect-data customtkinter `
+            --collect-data certifi `
+            --collect-all curl_cffi `
+            --hidden-import PIL._tkinter_finder `
+            --hidden-import sklearn.utils._typedefs `
+            --hidden-import sklearn.utils._heap `
+            --hidden-import sklearn.utils._sorting `
+            --hidden-import sklearn.utils._vector_sentinel `
+            --hidden-import sklearn.neighbors._partition_nodes `
+            --hidden-import sklearn.tree._utils `
+            main.py
+        shell: pwsh
+
+      - name: Zip JobMatcher folder
+        run: |
+          Compress-Archive -Path dist\JobMatcher -DestinationPath JobMatcher-Windows.zip -Force
+          Get-Item JobMatcher-Windows.zip | Select-Object Name, Length
+        shell: pwsh
+
+      - name: Upload Windows app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobMatcher-Windows
+          path: JobMatcher-Windows.zip
+          if-no-files-found: error
